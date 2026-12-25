@@ -94,11 +94,11 @@ Apri il progetto in Android Studio con SDK 37. In `local.properties` configura `
 - `./gradlew connectedDebugAndroidTest` esegue i test dell’interfaccia su emulatore o dispositivo collegato.
 - Le anteprime di `ForecastDashboard.kt` usano dati simulati.
 
-## Installa l'App
-L'applicazione è scaricabile e installabile direttamente da questo repository:
-1. Vai alla pagina ufficiale delle **[Releases](https://github.com/matteogithub/BentuMetru/releases)**.
-2. Scarica l'ultimo file `.apk` disponibile (es. `BentuMetru.apk`) cliccandoci sopra.
-3. Apri il file appena scaricato sul tuo smartphone Android e autorizza l'installazione quando richiesto.
+## Installa o aggiorna BentuMetru
+
+**[Scarica BentuMetru per Android](https://github.com/matteogithub/BentuMetru/releases/latest/download/BentuMetru.apk)** · [Novità e versioni precedenti](https://github.com/matteogithub/BentuMetru/releases)
+
+Apri il file `BentuMetru.apk` su Android 8 o successivo e segui le indicazioni del dispositivo. Se hai già installato la versione 1.2.1 da GitHub, scegli **Aggiorna** senza disinstallare l’app, così manterrai i preferiti e il profilo.
 
 ## Autore e Sviluppo
 Architettura logica, design e formule matematiche ideati da Matteo Fraschini. L'implementazione del codice (Kotlin/Jetpack Compose) è stata realizzata con il supporto di strumenti di Intelligenza Artificiale (Gemini), costantemente revisionati, testati e validati dall'autore.

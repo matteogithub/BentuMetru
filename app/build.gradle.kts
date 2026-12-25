@@ -11,7 +11,7 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use(localProperties::load)
 }
 
-val appVersionName = "1.2.1"
+val appVersionName = "1.3.0"
 
 android {
     namespace = "com.example.sailingapp"
@@ -23,7 +23,7 @@ android {
         applicationId = "com.example.bentumetru"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
+        versionCode = 9
 
         versionName = appVersionName
 
