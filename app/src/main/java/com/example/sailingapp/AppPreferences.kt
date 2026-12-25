@@ -8,11 +8,16 @@ import kotlinx.coroutines.flow.first
 
 private val Context.profileStore by preferencesDataStore(name = "profile_prefs")
 
-class AppPreferences(private val context: Context) {
+interface ProfileStore {
+    suspend fun getActiveProfile(): SailingProfile
+    suspend fun saveActiveProfile(profile: SailingProfile)
+}
+
+class AppPreferences(private val context: Context) : ProfileStore {
 
     private val PROFILE_KEY = stringPreferencesKey("active_profile")
 
-    suspend fun getActiveProfile(): SailingProfile {
+    override suspend fun getActiveProfile(): SailingProfile {
         val prefs = context.profileStore.data.first()
         val label = prefs[PROFILE_KEY]
         return if (label != null) {
@@ -22,7 +27,7 @@ class AppPreferences(private val context: Context) {
         }
     }
 
-    suspend fun saveActiveProfile(profile: SailingProfile) {
+    override suspend fun saveActiveProfile(profile: SailingProfile) {
         context.profileStore.edit { prefs ->
             prefs[PROFILE_KEY] = profile.label
         }

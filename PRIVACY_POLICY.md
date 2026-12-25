@@ -1,6 +1,6 @@
 # Privacy Policy per BentuMetru
 
-**Ultimo aggiornamento: 7 Agosto 2026**
+**Ultimo aggiornamento: 25 dicembre 2026**
 
 Matteo Fraschini ha sviluppato l'app BentuMetru ("l'Applicazione") come strumento gratuito. Questo SERVIZIO è fornito senza costi ed è destinato all'uso così com'è.
 
@@ -10,17 +10,21 @@ Questa pagina è utilizzata per informare i visitatori riguardo alle politiche d
 
 L'Applicazione BentuMetru **non raccoglie, non salva e non trasmette a server proprietari** alcun dato personale identificabile dell'utente.
 
-### Dati di Posizione (GPS)
-L'Applicazione richiede l'accesso ai dati sulla posizione del dispositivo (permessi *ACCESS_FINE_LOCATION* o *ACCESS_COARSE_LOCATION*) esclusivamente per le seguenti finalità:
-*   Identificare la posizione attuale dell'utente per fornire le previsioni meteorologiche e marine locali.
+### Posizione e ricerca
 
-I dati sulla posizione vengono elaborati localmente sul dispositivo e trasmessi in forma anonima tramite connessione sicura (HTTPS) esclusivamente ai server del provider meteorologico di terze parti (**Open-Meteo**) per scaricare i dati meteo. 
-La tua posizione **non viene mai memorizzata, tracciata nel tempo, né condivisa con altre terze parti**.
+Puoi cercare una località senza concedere il permesso di posizione. Il testo cercato viene inviato al servizio di geocodifica di Open-Meteo. Per ottenere le previsioni, l’app invia tramite HTTPS la latitudine e la longitudine della località scelta ai servizi meteo e mare di Open-Meteo. A ogni cambio d’ora, se l’app è visibile, può aggiornare i dati per lo stesso punto.
 
-### Provider di Terze Parti
-L'Applicazione utilizza API di terze parti che potrebbero raccogliere informazioni utilizzate per identificarti a livello di rete (es. indirizzo IP). 
-Link alla privacy policy dei fornitori di servizi terzi utilizzati dall'Applicazione:
-*   [Open-Meteo](https://open-meteo.com/en/privacy)
+Se scegli di usare la posizione, l’app richiede il permesso di posizione precisa o approssimativa e usa i servizi di localizzazione Google Play. Per trovare il nome della località usa il geocodificatore di Android, che può trasmettere le coordinate al fornitore del servizio. Aprendo la mappa, Google Maps visualizza l’area selezionata.
+
+### Dati salvati e condivisione
+
+L’app conserva le previsioni in memoria durante l’uso. Se aggiungi un preferito, l’app salva sul dispositivo il nome scelto, la regione, il Paese e le coordinate. Puoi rimuoverlo toccando di nuovo la stella. L’app memorizza anche il profilo e la presa visione dell’informativa. I dati locali possono rientrare nel backup del dispositivo in base alle impostazioni di Android.
+
+Quando condividi una previsione, il testo include la località visualizzata. Se il nome della posizione non è disponibile, può contenere le coordinate. Scegli tu l’app a cui inviare il testo.
+
+### Provider di terze parti
+
+I fornitori dei servizi possono ricevere dati di rete, come l’indirizzo IP. Consulta le informative di [Open-Meteo](https://open-meteo.com/en/privacy) e [Google](https://policies.google.com/privacy).
 
 ## Sicurezza
 Valutiamo la tua fiducia nel fornirci la tua posizione, pertanto la trasmissione avviene solo verso endpoint sicuri. Tuttavia, nessun metodo di trasmissione su internet o metodo di archiviazione elettronica è sicuro o affidabile al 100% e non possiamo garantirne l'assoluta sicurezza.

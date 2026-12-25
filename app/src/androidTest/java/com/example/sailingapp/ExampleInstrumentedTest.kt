@@ -13,6 +13,6 @@ class ExampleInstrumentedTest {
     @Test
     fun useAppContext() {
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.example.sailingapp", appContext.packageName)
+        assertEquals("com.example.bentumetru", appContext.packageName)
     }
 }

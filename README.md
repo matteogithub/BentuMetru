@@ -14,7 +14,15 @@ Questa applicazione è fornita "così com'è" e il suo utilizzo è a totale risc
 
 ## Come funziona
 
-Per la località scelta (ricerca testuale o posizione GPS), l'app scarica una previsione oraria fino a 72 ore e la traduce in un **semaforo a 4 colori** (🟢🟡🟠🔴) che sintetizza quanto quelle condizioni siano adatte alla propulsione a vela. I dati orari — vento (velocità, raffiche, direzione), stato del mare (altezza e periodo dell'onda), temperatura, probabilità di pioggia e rischio temporale — arrivano in tempo reale da [Open-Meteo](https://open-meteo.com/) (API meteo, API marine e API di geocoding, tutte gratuite e senza necessità di API key).
+Per la località scelta (ricerca testuale o posizione GPS), l'app scarica una previsione oraria fino a 72 ore e la traduce in un **semaforo a 4 colori** (🟢🟡🟠🔴) che sintetizza quanto quelle condizioni siano adatte alla propulsione a vela. I dati orari — vento (velocità, raffiche, direzione), stato del mare (altezza e periodo dell'onda), temperatura, probabilità di pioggia e rischio temporale — arrivano da [Open-Meteo](https://open-meteo.com/) (API meteo, API marine e API di geocoding, tutte gratuite e senza necessità di API key).
+
+### Come leggere il quadro orario
+
+La prima scheda mostra la previsione dell’ora in corso, se disponibile. Tocca un giorno per vedere le sue ore e una riga per portare i dettagli in alto. La direzione indica la provenienza del vento, mentre la freccia indica dove soffia. Le ore seguono il fuso della località. Quando un’ora si ripete al ritorno all’ora solare, compare anche lo scarto da UTC.
+
+La striscia sotto ciascun giorno riassume i colori delle ore disponibili in ordine cronologico. La fascia verde indica la sequenza più lunga di ore consecutive con propulsione ottima per il profilo attivo. Un’ora mancante interrompe la sequenza. A parità di durata compare la prima fascia. L’orario finale è escluso e la durata comprende tutta la prima ora, anche se già iniziata.
+
+Se manca l’altezza dell’onda, il codice meteo o la probabilità di pioggia, la valutazione resta assente. Se manca solo il periodo, il modello usa la stima di 4 secondi, segnalata nella scheda. L’ora di aggiornamento indica l’ultimo download riuscito. L’app conserva in memoria i dati ancora validi della stessa località se il tentativo successivo fallisce.
 
 ### Il semaforo delle condizioni
 
@@ -67,16 +75,24 @@ Ogni soglia è uguale o più permissiva passando da Prudente a Sportivo, mai il 
 ## Funzionalità
 
 * **Previsione oraria fino a 72 ore**, raggruppata per giorno, con vento, raffiche, direzione, onda (altezza e periodo), temperatura e probabilità di pioggia per ogni fascia oraria.
-* **Mappa di overview** con un indicatore colorato secondo il semaforo corrente e una freccia che mostra la direzione del vento.
-* **Ricerca località** o rilevamento della posizione GPS attuale (elaborata solo localmente, mai salvata).
+* **Mappa su richiesta** per l’ora selezionata, disponibile se la build include la chiave Google Maps.
+* **Ricerca località** e GPS facoltativo dal selettore in alto.
 * **Preferiti**: salva le località che consulti più spesso con un nome a tua scelta, per richiamarle in un tocco.
 * **Cambio profilo istantaneo** (Prudente / Crociera / Sportivo), senza nuove chiamate di rete.
-* **Condivisione rapida** della previsione corrente come testo, verso qualsiasi app di messaggistica.
+* **Condivisione rapida** della previsione selezionata con profilo e motivazione come testo, verso qualsiasi app di messaggistica.
 
 ## Caratteristiche Tecniche
 * **Provider Dati:** Le informazioni orarie meteo-marine sono fornite in tempo reale tramite [Open-Meteo API](https://open-meteo.com/).
-* **Privacy First:** I dati GPS (se autorizzati) vengono elaborati solo localmente dal dispositivo. Nessun dato personale o di posizione viene tracciato, memorizzato o condiviso. Consulta la nostra [Privacy Policy](PRIVACY_POLICY.md) per tutti i dettagli.
+* **Privacy** — Open-Meteo riceve le ricerche e le coordinate necessarie alle previsioni. I preferiti salvano nome e coordinate sul dispositivo. Vedi [informativa](PRIVACY_POLICY.md).
 * **Stack:** App nativa Android scritta in Kotlin con Jetpack Compose.
+
+## Sviluppo e verifica
+
+Apri il progetto in Android Studio con SDK 37. In `local.properties` configura `sdk.dir` e, per la mappa, `MAPS_API_KEY`. Mantieni questo file fuori da Git. Senza chiave l’app nasconde il comando mappa.
+
+- `./gradlew testDebugUnitTest lintDebug assembleDebug` verifica il modello, le serie orarie, lo stato della schermata e genera l’APK di debug.
+- `./gradlew connectedDebugAndroidTest` esegue i test dell’interfaccia su emulatore o dispositivo collegato.
+- Le anteprime di `ForecastDashboard.kt` usano dati simulati.
 
 ## Installa l'App
 L'applicazione è scaricabile e installabile direttamente da questo repository:

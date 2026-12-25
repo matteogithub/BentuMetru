@@ -4,54 +4,57 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import java.io.IOException
 import java.net.URL
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
+import java.time.Instant
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
-class SailingRepository(private val context: Context) {
+interface SailingData {
+    fun getFavorites(): List<LocationItem>
+    fun saveFavorites(favorites: List<LocationItem>)
+    suspend fun fetchMeteoData(lat: Double, lon: Double): List<ForecastItem>
+    suspend fun searchLocation(query: String): List<LocationItem>
+    suspend fun getCurrentLocation(): LocationItem?
+}
 
-    private fun JSONArray.getDoubleOrNull(index: Int): Double? = if (isNull(index)) null else optDouble(index)
-    private fun JSONArray.getIntOrNull(index: Int): Int? = if (isNull(index)) null else optInt(index)
-
+class SailingRepository(private val context: Context) : SailingData {
     private val prefs = context.getSharedPreferences("bentumetru_prefs", Context.MODE_PRIVATE)
     private val FAVORITES_KEY = "favorite_locations"
 
-    fun getFavorites(): List<LocationItem> {
+    override fun getFavorites(): List<LocationItem> {
         val jsonString = prefs.getString(FAVORITES_KEY, null) ?: return emptyList()
-        val list = mutableListOf<LocationItem>()
-        try {
-            val jsonArray = JSONArray(jsonString)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                list.add(
-                    LocationItem(
-                        name = obj.getString("name"),
-                        region = obj.getString("region"),
-                        country = obj.getString("country"),
-                        latitude = obj.getDouble("latitude"),
-                        longitude = obj.getDouble("longitude")
-                    )
-                )
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        val json = try {
+            JSONArray(jsonString)
+        } catch (_: JSONException) {
+            return emptyList()
         }
-        return list
+        return buildList {
+            for (i in 0 until json.length()) {
+                val entry = json.optJSONObject(i) ?: continue
+                val latitude = entry.optDouble("latitude")
+                val longitude = entry.optDouble("longitude")
+                val name = entry.optString("name")
+                if (name.isBlank() || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) continue
+                add(LocationItem(name, entry.optString("region"), entry.optString("country"), latitude, longitude))
+            }
+        }
     }
 
-    fun saveFavorites(favorites: List<LocationItem>) {
+    override fun saveFavorites(favorites: List<LocationItem>) {
         val jsonArray = JSONArray()
         favorites.forEach { fav ->
             val obj = JSONObject().apply {
@@ -63,8 +66,9 @@ class SailingRepository(private val context: Context) {
             }
             jsonArray.put(obj)
         }
-        prefs.edit().putString(FAVORITES_KEY, jsonArray.toString()).apply()
+        prefs.edit { putString(FAVORITES_KEY, jsonArray.toString()) }
     }
+
     private fun readUrlWithTimeout(urlStr: String): String {
         val connection = URL(urlStr).openConnection() as java.net.HttpURLConnection
         connection.connectTimeout = 10_000
@@ -76,126 +80,52 @@ class SailingRepository(private val context: Context) {
         }
     }
 
-    suspend fun fetchMeteoData(lat: Double, lon: Double): List<ForecastItem>? = withContext(Dispatchers.IO) {
-        val resultList = mutableListOf<ForecastItem>()
-        try {
-            val windUrl = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,weathercode&wind_speed_unit=kn&timezone=auto"
-            val waveUrl = "https://marine-api.open-meteo.com/v1/marine?latitude=$lat&longitude=$lon&hourly=wave_height,wave_period&timezone=auto"
-
-            val windResponse = readUrlWithTimeout(windUrl)
-            val waveResponse = readUrlWithTimeout(waveUrl)
-
-            val windJsonRoot = JSONObject(windResponse)
-            val waveJsonRoot = JSONObject(waveResponse)
-            val offsetSeconds = windJsonRoot.getInt("utc_offset_seconds")
-
-            val windJson = windJsonRoot.getJSONObject("hourly")
-            val waveJson = waveJsonRoot.getJSONObject("hourly")
-
-            val timeArray = windJson.getJSONArray("time")
-            val tempArray = windJson.getJSONArray("temperature_2m")
-            val windSpeedArray = windJson.getJSONArray("wind_speed_10m")
-            val windGustsArray = windJson.getJSONArray("wind_gusts_10m")
-            val windDirArray = windJson.getJSONArray("wind_direction_10m")
-            val rainArray = windJson.getJSONArray("precipitation_probability")
-            val weathercodeArray = windJson.getJSONArray("weathercode")
-            val waveArray = waveJson.getJSONArray("wave_height")
-            val wavePeriodArray = waveJson.getJSONArray("wave_period")
-
-            val nowUtc = java.time.Instant.now()
-            val zoneOffset = java.time.ZoneOffset.ofTotalSeconds(offsetSeconds)
-            val targetDateTime = java.time.LocalDateTime.ofInstant(nowUtc, zoneOffset)
-            val searchFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:00")
-
-            var startIndex = 0
-            for (i in 0 until timeArray.length()) {
-                val apiTime = LocalDateTime.parse(timeArray.getString(i))
-                if (!apiTime.isBefore(targetDateTime)) {
-                    startIndex = i
-                    break
+    override suspend fun fetchMeteoData(lat: Double, lon: Double): List<ForecastItem> =
+        withContext(Dispatchers.IO) {
+            val params = "latitude=$lat&longitude=$lon&timezone=auto&timeformat=unixtime&forecast_days=5"
+            val weatherUrl = "https://api.open-meteo.com/v1/forecast?$params&wind_speed_unit=kn" +
+                "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,weather_code"
+            val marineUrl = "https://marine-api.open-meteo.com/v1/marine?$params&hourly=wave_height,wave_period"
+            val sea = async {
+                try {
+                    JSONObject(readUrlWithTimeout(marineUrl))
+                } catch (_: IOException) {
+                    null
+                } catch (_: JSONException) {
+                    null
                 }
             }
-
-            if (startIndex >= timeArray.length()) return@withContext null
-            val maxHours = minOf(72, timeArray.length() - startIndex)
-
-            for (i in startIndex until startIndex + maxHours) {
-                val fullTimeString = timeArray.getString(i)
-                val currentDateTime = LocalDateTime.parse(fullTimeString)
-                val dayName = currentDateTime.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ITALIAN).replaceFirstChar { it.uppercase() }
-                val dayNumber = currentDateTime.dayOfMonth.toString().padStart(2, '0')
-                val monthName = currentDateTime.month.getDisplayName(TextStyle.FULL, Locale.ITALIAN).replaceFirstChar { it.uppercase() }
-                val displayDate = "$dayName $dayNumber $monthName"
-                val time = fullTimeString.substring(11, 16)
-
-                val temperature = tempArray.getDoubleOrNull(i)
-                val windSpeed = windSpeedArray.getDoubleOrNull(i)
-                val windGust = windGustsArray.getDoubleOrNull(i)
-                val wave = waveArray.getDoubleOrNull(i)
-                if (temperature == null || windSpeed == null || windGust == null) continue
-
-                val wavePeriod = wavePeriodArray.getDoubleOrNull(i)
-                val windDirDegrees = windDirArray.getIntOrNull(i) ?: 0
-                val rainProb = rainArray.getIntOrNull(i) ?: 0
-                val weatherCode = weathercodeArray.getIntOrNull(i)
-                val isThunderstorm = weatherCode != null && weatherCode in THUNDERSTORM_CODES
-
-                val windDirStr = getWindDirection(windDirDegrees)
-                val flagResult: Pair<FlagColor?, String?> = if (wave != null) {
-                    getSailingFlag(
-                        windSpeed, windGust, wave, wavePeriod, rainProb, isThunderstorm,
-                        SailingProfile.CROCIERA.thresholds
-                    )
-                } else {
-                    null to null
-                }
-                val (flag, vetoReason) = flagResult
-                resultList.add(ForecastItem(
-                    displayDate, time, windSpeed, windGust, windDirStr, windDirDegrees,
-                    wave, wavePeriod, rainProb, temperature, flag, vetoReason, isThunderstorm
-                ))
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            return@withContext null
+            val weather = JSONObject(readUrlWithTimeout(weatherUrl))
+            parseForecast(weather, sea.await(), Instant.now())
         }
-        resultList
+
+    override suspend fun searchLocation(query: String): List<LocationItem> = withContext(Dispatchers.IO) {
+        val safeQuery = java.net.URLEncoder.encode(query, "UTF-8")
+        val url = "https://geocoding-api.open-meteo.com/v1/search?name=$safeQuery&count=5&language=it&format=json"
+        val results = JSONObject(readUrlWithTimeout(url)).optJSONArray("results")
+            ?: return@withContext emptyList()
+        List(results.length()) { index ->
+            val item = results.getJSONObject(index)
+            LocationItem(
+                item.getString("name"),
+                item.optString("admin1", ""),
+                item.optString("country", ""),
+                item.getDouble("latitude"),
+                item.getDouble("longitude")
+            )
+        }
     }
 
-    suspend fun searchLocation(query: String): List<LocationItem> = withContext(Dispatchers.IO) {
-        val results = mutableListOf<LocationItem>()
-        try {
-            val safeQuery = java.net.URLEncoder.encode(query, "UTF-8")
-            val url = "https://geocoding-api.open-meteo.com/v1/search?name=$safeQuery&count=5&language=it&format=json"
-            val response = readUrlWithTimeout(url)
-            val jsonObject = JSONObject(response)
-
-            if (jsonObject.has("results")) {
-                val resultsArray = jsonObject.getJSONArray("results")
-                for (i in 0 until resultsArray.length()) {
-                    val item = resultsArray.getJSONObject(i)
-                    results.add(LocationItem(
-                        item.getString("name"),
-                        item.optString("admin1", ""),
-                        item.optString("country", ""),
-                        item.getDouble("latitude"),
-                        item.getDouble("longitude")
-                    ))
-                }
-            }
-        } catch (e: Exception) { e.printStackTrace() }
-        results
-    }
-
-    suspend fun getCurrentLocation(): LocationItem? {
+    override suspend fun getCurrentLocation(): LocationItem? {
         val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
         val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
         if (!hasFine && !hasCoarse) return null
 
-        val location = getFreshLocation(fusedLocationClient)
-            ?: getLastKnownLocation(fusedLocationClient)
+        val location = withTimeoutOrNull(12_000) { getFreshLocation(fusedLocationClient) }
+            ?: withTimeoutOrNull(3_000) { getLastKnownLocation(fusedLocationClient) }
+                ?.takeIf { android.os.SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos in 0..300_000_000_000L }
             ?: return null
 
         return withContext(Dispatchers.IO) {
@@ -227,16 +157,24 @@ class SailingRepository(private val context: Context) {
         val cancellationTokenSource = CancellationTokenSource()
         return suspendCancellableCoroutine<android.location.Location?> { continuation ->
             continuation.invokeOnCancellation { cancellationTokenSource.cancel() }
-            client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cancellationTokenSource.token)
-                .addOnSuccessListener { loc -> continuation.resume(loc) }
-                .addOnFailureListener { continuation.resume(null) }
+            try {
+                client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cancellationTokenSource.token)
+                    .addOnCompleteListener { task -> continuation.resume(if (task.isSuccessful) task.result else null) }
+            } catch (_: SecurityException) {
+                continuation.resume(null)
+            }
         }
     }
 
     private suspend fun getLastKnownLocation(client: FusedLocationProviderClient): android.location.Location? {
-        return suspendCancellableCoroutine<android.location.Location?> { continuation ->
-            client.lastLocation.addOnSuccessListener { loc -> continuation.resume(loc) }
-                .addOnFailureListener { continuation.resume(null) }
+        return suspendCancellableCoroutine { continuation ->
+            try {
+                client.lastLocation.addOnCompleteListener { task ->
+                    continuation.resume(if (task.isSuccessful) task.result else null)
+                }
+            } catch (_: SecurityException) {
+                continuation.resume(null)
+            }
         }
     }
 }

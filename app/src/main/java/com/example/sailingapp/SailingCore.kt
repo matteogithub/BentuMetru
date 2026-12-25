@@ -1,29 +1,78 @@
 package com.example.sailingapp
 
-enum class FlagColor { RED, ORANGE, YELLOW, GREEN }
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+enum class FlagColor(val description: String) {
+    RED("Sconsigliata"), ORANGE("Mediocre"), YELLOW("Discreta"), GREEN("Ottima")
+}
+
+private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
+private val hourFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ITALIAN)
+
+fun ZonedDateTime.hourLabel(): String {
+    val hour = format(hourFormat)
+    // Durante il ritorno all'ora solare due ore locali hanno la stessa etichetta.
+    return if (zone.rules.getValidOffsets(toLocalDateTime()).size > 1) "$hour $offset" else hour
+}
 
 data class ForecastItem(
-    val date: String,
-    val time: String,
+    val start: ZonedDateTime,
     val windSpeed: Double,
     val windGust: Double,
-    val windDir: String,
-    val windDirDegrees: Int,
+    val windDirDegrees: Int?,
     val wave: Double?,
     val wavePeriod: Double?,
-    val rainProb: Int,
-    val temperature: Double,
-    val flagColor: FlagColor?,
-    val vetoReason: String? = null,
-    val isThunderstorm: Boolean = false
-)
+    val rainProb: Int?,
+    val temperature: Double?,
+    val weatherCode: Int?,
+    val flagColor: FlagColor? = null,
+    val vetoReason: String? = null
+) {
+    val date get() = start.format(dateFormat).replaceFirstChar { it.uppercase() }
+    val time get() = start.hourLabel()
+    val windDir get() = windDirDegrees?.let(::getWindDirection)
+    val isThunderstorm get() = weatherCode in THUNDERSTORM_CODES
+
+    fun ratedFor(profile: SailingProfile): ForecastItem {
+        if (wave == null || rainProb == null || weatherCode == null) {
+            return copy(flagColor = null, vetoReason = null)
+        }
+        val (flag, reason) = getSailingFlag(
+            windSpeed, windGust, wave, wavePeriod, rainProb, isThunderstorm, profile.thresholds
+        )
+        return copy(flagColor = flag, vetoReason = reason)
+    }
+}
+
+data class GreenWindow(val start: ZonedDateTime, val hours: Int) {
+    val end get() = start.plusHours(hours.toLong())
+}
+
+// A parità di durata preferiamo la prima fascia. Un dato mancante interrompe la serie.
+fun longestGreenWindow(day: List<ForecastItem>): GreenWindow? {
+    var best: GreenWindow? = null
+    var run: GreenWindow? = null
+    for (item in day) {
+        if (item.flagColor != FlagColor.GREEN) {
+            run = null
+            continue
+        }
+        run = if (run != null && run.end == item.start && run.start.toLocalDate() == item.start.toLocalDate()) {
+            run.copy(hours = run.hours + 1)
+        } else GreenWindow(item.start, 1)
+        if (best == null || run.hours > best.hours) best = run
+    }
+    return best
+}
 
 data class LocationItem(
     val name: String, val region: String, val country: String,
     val latitude: Double, val longitude: Double
 ) {
     val displayName: String get() =
-        if (region.isNotEmpty()) "$name ($region), $country" else "$name, $country"
+        listOf(name, region, country).filter { it.isNotBlank() }.distinct().joinToString(", ")
 }
 
 private const val LOCATION_MATCH_EPSILON = 0.0001
