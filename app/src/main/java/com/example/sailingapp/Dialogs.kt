@@ -1,6 +1,12 @@
 package com.example.sailingapp
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -74,11 +80,29 @@ fun PrivacyDialog(onAccept: () -> Unit, onOpenPolicy: () -> Unit) {
 }
 
 @Composable
+internal fun BentuMetruMark(size: Dp) {
+    Image(
+        painter = painterResource(R.drawable.ic_sailing_app),
+        contentDescription = null,
+        modifier = Modifier.size(size).background(colorResource(R.color.ic_launcher_background), CircleShape)
+    )
+}
+
+@Composable
 fun InfoDialog(onDismiss: () -> Unit, onOpenPolicy: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Info, contentDescription = null) },
-        title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
+        icon = { BentuMetruMark(56.dp) },
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.version_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
         text = {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.credit_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))

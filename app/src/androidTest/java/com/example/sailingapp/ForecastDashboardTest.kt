@@ -11,6 +11,15 @@ class ForecastDashboardTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun infoShowsInstalledVersionAndBuild() {
+        compose.setContent {
+            BentuMetruTheme(darkTheme = true) { InfoDialog({}, {}) }
+        }
+        compose.onNodeWithText("Versione ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun chartCountsAllFourColorsAndUnratedHours() {
         val start = ZonedDateTime.parse("2026-07-14T11:00:00+02:00[Europe/Rome]")
         val rows = listOf(2.0, 4.0, 5.0, 6.0, 7.0).mapIndexed { index, wind ->

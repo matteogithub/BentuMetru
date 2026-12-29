@@ -143,7 +143,7 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Sailing, null, tint = MaterialTheme.colorScheme.primary)
+                    BentuMetruMark(32.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -162,7 +162,14 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
                                 onClick = { menu = false; export() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.model_info)) }, onClick = { menu = false; panel = Panel.LIMITS })
                             DropdownMenuItem(text = { Text(stringResource(R.string.privacy)) }, onClick = { menu = false; openPolicy() })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.info)) }, onClick = { menu = false; panel = Panel.INFO })
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.info)) },
+                                trailingIcon = {
+                                    Text(stringResource(R.string.version, BuildConfig.VERSION_NAME),
+                                        style = MaterialTheme.typography.labelMedium)
+                                },
+                                onClick = { menu = false; panel = Panel.INFO }
+                            )
                         }
                     }
                 }

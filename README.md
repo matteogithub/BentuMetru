@@ -2,9 +2,11 @@
 
 BentuMetru valuta la **propulsione a vela** ora per ora combinando vento, raffiche e moto ondoso per il tuo profilo e la tua barca.
 
-**[Scarica BentuMetru 1.4.0 per Android](https://github.com/matteogithub/BentuMetru/releases/download/v1.4.0/BentuMetru.apk)** · [Tutte le release](https://github.com/matteogithub/BentuMetru/releases)
+**[Scarica BentuMetru 1.4.1 per Android](https://github.com/matteogithub/BentuMetru/releases/download/v1.4.1/BentuMetru.apk)** · [Tutte le release](https://github.com/matteogithub/BentuMetru/releases)
 
-## Semaforo V2 · 1.4.0
+Nella 1.4.1 la vela e la scia disegnano la B di BentuMetru. Apri il menu **⋮** per vedere la versione installata accanto a **Info**. Tocca **Info** per leggere anche il numero di build.
+
+## Semaforo V2
 
 Un solo calcolo alimenta scheda oraria, grafico, mappa, fasce verdi, confronto fra preferiti, widget e avvisi. Il più basso fra **spinta**, **controllo** e **mare** determina il colore. Un temporale impone il rosso. Il grafico riporta le ore per colore e segnala le ore senza valutazione.
 
@@ -54,7 +56,7 @@ L’[informativa](PRIVACY_POLICY.md) descrive preferiti, ultima posizione salvat
 
 **[Scarica BentuMetru per Android](https://github.com/matteogithub/BentuMetru/releases/latest/download/BentuMetru.apk)** · [Novità e versioni precedenti](https://github.com/matteogithub/BentuMetru/releases)
 
-Apri il file `BentuMetru.apk` su Android 8 o successivo e segui le indicazioni del dispositivo. Se hai già installato la versione 1.3.0 da GitHub, scegli **Aggiorna** senza disinstallare l’app, così manterrai i preferiti e il profilo.
+Apri il file `BentuMetru.apk` su Android 8 o successivo e segui le indicazioni del dispositivo. Se hai già installato la versione 1.4.0 da GitHub, scegli **Aggiorna** senza disinstallare l’app, così manterrai i preferiti e il profilo.
 
 ## Autore e Sviluppo
 Architettura logica, design e formule matematiche ideati da Matteo Fraschini. L'implementazione del codice (Kotlin/Jetpack Compose) è stata realizzata con il supporto di strumenti di Intelligenza Artificiale (Gemini), costantemente revisionati, testati e validati dall'autore.

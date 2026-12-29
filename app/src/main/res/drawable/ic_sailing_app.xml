@@ -1,42 +1,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="512dp"
-    android:height="512dp"
-    android:viewportWidth="512"
-    android:viewportHeight="512">
-  <path
-      android:pathData="M115,0L397,0A115,115 0,0 1,512 115L512,397A115,115 0,0 1,397 512L115,512A115,115 0,0 1,0 397L0,115A115,115 0,0 1,115 0z"
-      android:fillColor="#0A192F"/>
-  <path
-      android:pathData="M80,150Q140,120 200,150"
-      android:strokeWidth="14"
-      android:fillColor="#00000000"
-      android:strokeColor="#B3E5FC"
-      android:strokeLineCap="round"/>
-  <path
-      android:pathData="M60,210Q110,180 160,210"
-      android:strokeWidth="14"
-      android:fillColor="#00000000"
-      android:strokeColor="#B3E5FC"
-      android:strokeLineCap="round"/>
-  <path
-      android:pathData="M40,380Q150,330 256,380T472,380"
-      android:strokeWidth="18"
-      android:fillColor="#00000000"
-      android:strokeColor="#4FC3F7"
-      android:strokeLineCap="round"/>
-  <path
-      android:pathData="M90,440Q200,390 300,440T432,440"
-      android:strokeWidth="18"
-      android:fillColor="#00000000"
-      android:strokeColor="#0288D1"
-      android:strokeLineCap="round"/>
-  <path
-      android:pathData="M160,350L350,350L300,400L190,400Z"
-      android:fillColor="#FFFFFF"/>
-  <path
-      android:pathData="M245,335L245,130L130,310Z"
-      android:fillColor="#FFFFFF"/>
-  <path
-      android:pathData="M265,335L265,80L370,310Z"
-      android:fillColor="#FFFFFF"/>
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#FF7345"
+        android:pathData="M16.5 35a9.5 9.5 0 1 1 19 0a9.5 9.5 0 1 1 -19 0"/>
+    <path
+        android:fillColor="#FFF6E5"
+        android:pathData="M53 8 C83 26 82 48 56 51 L39 54 Q46 48 48 43 C61 41 65 34 56 26 Q43 54 13 65 Q44 41 53 8Z"/>
+    <path
+        android:fillColor="#27DFC1"
+        android:pathData="M15 72 C39 54 84 44 83 64 C82 82 53 87 27 81 C57 79 72 71 68 66 Q65 62 15 72Z"/>
 </vector>
