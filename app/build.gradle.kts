@@ -11,7 +11,7 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use(localProperties::load)
 }
 
-val appVersionName = "1.3.0"
+val appVersionName = "1.4.0"
 
 android {
     namespace = "com.example.sailingapp"
@@ -23,7 +23,7 @@ android {
         applicationId = "com.example.bentumetru"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
+        versionCode = 11
 
         versionName = appVersionName
 
@@ -36,7 +36,7 @@ android {
     buildTypes {
         release {
             optimization {
-                enable = false
+                enable = true
             }
         }
     }
@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.work.runtime)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     testImplementation(libs.junit)

@@ -1,6 +1,6 @@
 # Privacy Policy per BentuMetru
 
-**Ultimo aggiornamento: 25 dicembre 2026**
+**Ultimo aggiornamento: 27 dicembre 2026**
 
 Matteo Fraschini ha sviluppato l'app BentuMetru ("l'Applicazione") come strumento gratuito. Questo SERVIZIO è fornito senza costi ed è destinato all'uso così com'è.
 
@@ -18,7 +18,13 @@ Se scegli di usare la posizione, l’app richiede il permesso di posizione preci
 
 ### Dati salvati e condivisione
 
-L’app conserva le previsioni in memoria durante l’uso. Se aggiungi un preferito, l’app salva sul dispositivo il nome scelto, la regione, il Paese e le coordinate. Puoi rimuoverlo toccando di nuovo la stella. L’app memorizza anche il profilo e la presa visione dell’informativa. I dati locali possono rientrare nel backup del dispositivo in base alle impostazioni di Android.
+L’app salva sul dispositivo una sola previsione, comprensiva di coordinate e nome del luogo, anche se provengono dal GPS. Alla riapertura l’app riparte da quel punto e ne richiede l’aggiornamento. La successiva previsione aperta con successo sostituisce la copia. L’app ignora le ore scadute ed esclude la copia dal backup di Android. Il widget mostra il nome del luogo nella schermata iniziale. Se abiliti le notifiche, il dispositivo controlla periodicamente la copia locale e può mostrare il nome della località negli avvisi. Questi controlli non richiedono rete o GPS. Puoi disattivare gli avvisi nel menu dell’app.
+
+Quando chiedi il confronto, l’app invia a Open-Meteo le coordinate di ciascun preferito per ottenere le previsioni. Il confronto non sostituisce la copia salvata. L’app conserva anche il tipo e la lunghezza della barca e la preferenza sulle ore notturne.
+
+Se aggiungi un preferito, l’app salva sul dispositivo il nome scelto, la regione, il Paese e le coordinate. Puoi rimuoverlo toccando di nuovo la stella. L’app memorizza anche il profilo e la presa visione dell’informativa. I dati locali possono rientrare nel backup del dispositivo in base alle impostazioni di Android.
+
+Con il comando di esportazione scegli dove salvare un CSV per le verifiche. Contiene orari, misure previste, profilo, tipo e lunghezza della barca e valutazioni. Non include il nome della località o le coordinate. Se scegli una cartella sincronizzata, il relativo fornitore può ricevere il file.
 
 Quando condividi una previsione, il testo include la località visualizzata. Se il nome della posizione non è disponibile, può contenere le coordinate. Scegli tu l’app a cui inviare il testo.
 
@@ -33,4 +39,4 @@ Valutiamo la tua fiducia nel fornirci la tua posizione, pertanto la trasmissione
 Potremmo aggiornare la nostra Privacy Policy di tanto in tanto. Ti consigliamo quindi di rivedere periodicamente questa pagina per eventuali cambiamenti.
 
 ## Contatti
-Se hai domande o suggerimenti riguardo la Privacy Policy, non esitare a contattare lo sviluppatore all'indirizzo email di riferimento.
+Per domande o richieste sulla privacy scrivi a [mfraschini@gmail.com](mailto:mfraschini@gmail.com).

@@ -5,7 +5,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 enum class FlagColor(val description: String) {
-    RED("Sconsigliata"), ORANGE("Mediocre"), YELLOW("Discreta"), GREEN("Ottima")
+    RED("Bassa"), ORANGE("Mediocre"), YELLOW("Discreta"), GREEN("Ottima")
 }
 
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
@@ -20,30 +20,49 @@ fun ZonedDateTime.hourLabel(): String {
 data class ForecastItem(
     val start: ZonedDateTime,
     val windSpeed: Double,
-    val windGust: Double,
+    val windGust: Double?,
     val windDirDegrees: Int?,
     val wave: Double?,
     val wavePeriod: Double?,
     val rainProb: Int?,
     val temperature: Double?,
     val weatherCode: Int?,
-    val flagColor: FlagColor? = null,
-    val vetoReason: String? = null
+    val daylight: Boolean? = null,
+    val waveDirection: Int? = null,
+    val windDistanceKm: Double? = null,
+    val marineDistanceKm: Double? = null,
+    val comparison: ComparisonWeather? = null,
+    val evaluation: Evaluation? = null,
+    val comparisonFlag: FlagColor? = null
 ) {
+    val flagColor get() = evaluation?.flag
     val date get() = start.format(dateFormat).replaceFirstChar { it.uppercase() }
     val time get() = start.hourLabel()
     val windDir get() = windDirDegrees?.let(::getWindDirection)
     val isThunderstorm get() = weatherCode in THUNDERSTORM_CODES
 
-    fun ratedFor(profile: SailingProfile): ForecastItem {
-        if (wave == null || rainProb == null || weatherCode == null) {
-            return copy(flagColor = null, vetoReason = null)
+    fun ratedFor(profile: SailingProfile, boat: Boat = Boat()): ForecastItem {
+        if (wave == null || windGust == null || weatherCode == null) {
+            return copy(evaluation = null, comparisonFlag = null)
         }
-        val (flag, reason) = getSailingFlag(
-            windSpeed, windGust, wave, wavePeriod, rainProb, isThunderstorm, profile.thresholds
-        )
-        return copy(flagColor = flag, vetoReason = reason)
+        val t = profile.thresholds
+        val primary = evaluateV2(windSpeed, windGust, wave, wavePeriod, isThunderstorm, t, boat)
+        val other = comparison?.let {
+            evaluateV2(it.wind, it.gust, wave, wavePeriod, it.code in THUNDERSTORM_CODES, t, boat).flag
+        }
+        return copy(evaluation = primary, comparisonFlag = other)
     }
+}
+
+data class WindowFilter(
+    val includeNight: Boolean = false,
+    val startHour: Int = 0,
+    val endHour: Int = 24,
+    val minHours: Int = 1
+) {
+    init { require(startHour in 0..23 && endHour in (startHour + 1)..24 && minHours in 1..24) }
+    fun accepts(item: ForecastItem) = item.flagColor == FlagColor.GREEN &&
+        (includeNight || item.daylight == true) && item.start.hour in startHour until endHour
 }
 
 data class GreenWindow(val start: ZonedDateTime, val hours: Int) {
@@ -51,11 +70,11 @@ data class GreenWindow(val start: ZonedDateTime, val hours: Int) {
 }
 
 // A parità di durata preferiamo la prima fascia. Un dato mancante interrompe la serie.
-fun longestGreenWindow(day: List<ForecastItem>): GreenWindow? {
+fun longestGreenWindow(day: List<ForecastItem>, filter: WindowFilter = WindowFilter()): GreenWindow? {
     var best: GreenWindow? = null
     var run: GreenWindow? = null
     for (item in day) {
-        if (item.flagColor != FlagColor.GREEN) {
+        if (!filter.accepts(item)) {
             run = null
             continue
         }
@@ -64,7 +83,7 @@ fun longestGreenWindow(day: List<ForecastItem>): GreenWindow? {
         } else GreenWindow(item.start, 1)
         if (best == null || run.hours > best.hours) best = run
     }
-    return best
+    return best?.takeIf { it.hours >= filter.minHours }
 }
 
 data class LocationItem(
@@ -88,34 +107,37 @@ data class SailingThresholds(
     val waveMax: Double,
     val steepMax: Double,
     val idealLow: Double,
-    val idealHigh: Double,
-    val comfortMax: Double
+    val idealHigh: Double
 )
 
 enum class SailingProfile(
+    val code: String,
     val label: String,
     val description: String,
     val thresholds: SailingThresholds
 ) {
     PRUDENTE(
+        "prudente",
         "🟦 Prudente",
         "Per famiglie, neofiti o uscite rilassanti. Soglie molto cautelative.",
-        SailingThresholds(4.0, 14.0, 16.0, 0.8, 0.06, 6.0, 12.0, 16.0)
+        SailingThresholds(4.0, 14.0, 16.0, 0.8, 0.06, 6.0, 12.0)
     ),
     CROCIERA(
+        "crociera",
         "🟩 Crociera",
-        "Per velisti medi e imbarcazioni da diporto. Equilibrio tra sicurezza e divertimento.",
-        SailingThresholds(3.5, 18.0, 20.0, 1.5, 0.08, 6.0, 16.0, 20.0)
+        "Per velisti medi e imbarcazioni da diporto. Soglie intermedie.",
+        SailingThresholds(3.5, 18.0, 20.0, 1.5, 0.08, 6.0, 16.0)
     ),
     SPORTIVO(
+        "sportivo",
         "🟥 Sportivo",
         "Per esperti e barche performanti. Soglie alte per vento forte e condizioni impegnative.",
-        SailingThresholds(3.0, 22.0, 28.0, 2.0, 0.12, 5.0, 20.0, 28.0)
+        SailingThresholds(3.0, 22.0, 28.0, 2.0, 0.12, 5.0, 20.0)
     );
 
     companion object {
         fun fromLabel(label: String): SailingProfile {
-            return entries.find { it.label == label } ?: CROCIERA
+            return entries.find { it.code == label || it.label == label } ?: CROCIERA
         }
     }
 }
@@ -124,70 +146,25 @@ val THUNDERSTORM_CODES = setOf(95, 96, 99)
 const val DEFAULT_COASTAL_PERIOD = 4.0
 
 fun getWindDirection(degrees: Int): String {
-    val directions = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW", "N")
-    val index = Math.round((degrees.toDouble() % 360) / 45).toInt()
+    val directions = arrayOf("N", "NE", "E", "SE", "S", "SO", "O", "NO", "N")
+    val index = Math.round((Math.floorMod(degrees, 360).toDouble()) / 45).toInt()
     return directions[index]
 }
 
-fun windComfort(windKnots: Double, windGusts: Double, t: SailingThresholds): Double {
-    val effectiveWind = maxOf(windKnots, windGusts)
-    return when {
-        effectiveWind < t.windMin -> (effectiveWind / t.windMin) * 40.0
-        effectiveWind < t.idealLow -> 40.0 + (effectiveWind - t.windMin) / (t.idealLow - t.windMin) * 60.0
-        effectiveWind <= t.idealHigh -> 100.0
-        effectiveWind <= t.comfortMax -> 100.0 - (effectiveWind - t.idealHigh) / (t.comfortMax - t.idealHigh) * 100.0
-        else -> 0.0
+private val windNames = mapOf(
+    "N" to "Tramontana", "NE" to "Grecale", "E" to "Levante", "SE" to "Scirocco",
+    "S" to "Ostro", "SO" to "Libeccio", "O" to "Ponente", "NO" to "Maestrale"
+)
+
+val ForecastItem.windName get() = windNames[windDir]
+
+fun angularDistance(a: Int, b: Int) = kotlin.math.abs(Math.floorMod(a - b + 180, 360) - 180)
+
+fun ForecastItem.windOrigin(seaward: Int?): String? {
+    if (seaward == null || windDirDegrees == null || windSpeed == 0.0) return null
+    return when (angularDistance(windDirDegrees, seaward)) {
+        in 0..67 -> "Dal mare"
+        in 113..180 -> "Da terra"
+        else -> "Parallelo alla costa"
     }
-}
-
-fun waveComfort(heightM: Double, periodS: Double?, t: SailingThresholds): Double {
-    val effectivePeriod = periodS?.takeIf { it > 0 } ?: DEFAULT_COASTAL_PERIOD
-    val steepness = heightM / (effectivePeriod * effectivePeriod)
-    return when {
-        steepness <= 0.02 -> 100.0
-        steepness <= 0.06 -> 100.0 - (steepness - 0.02) / 0.04 * 60.0
-        steepness <= t.steepMax -> 40.0 - (steepness - 0.06) / (t.steepMax - 0.06) * 40.0
-        else -> 0.0
-    }
-}
-
-fun getSailingFlag(
-    windKnots: Double,
-    windGusts: Double,
-    waveHeightM: Double,
-    wavePeriodS: Double?,
-    rainProb: Int,
-    isThunderstorm: Boolean,
-    t: SailingThresholds = SailingProfile.CROCIERA.thresholds
-): Pair<FlagColor, String?> {
-    if (windKnots < t.windMin)
-        return FlagColor.RED to "Bonaccia (< ${t.windMin} nodi)"
-    if (windKnots > t.windVeto)
-        return FlagColor.RED to "Vento forte (> ${t.windVeto.toInt()} nodi)"
-    if (windGusts > t.gustVeto)
-        return FlagColor.RED to "Raffica pericolosa (> ${t.gustVeto.toInt()} nodi)"
-    if (waveHeightM > t.waveMax)
-        return FlagColor.RED to "Onda enorme (> ${t.waveMax} m)"
-
-    val effectivePeriod = wavePeriodS?.takeIf { it > 0 } ?: DEFAULT_COASTAL_PERIOD
-    val steepness = waveHeightM / (effectivePeriod * effectivePeriod)
-    if (steepness > t.steepMax)
-        return FlagColor.RED to "Onda troppo ripida"
-
-    if (isThunderstorm)
-        return FlagColor.RED to "Temporale"
-
-    val cWind = windComfort(windKnots, windGusts, t)
-    val cWave = waveComfort(waveHeightM, wavePeriodS, t)
-    val baseScore = (cWind / 100.0) * (cWave / 100.0) * 100.0
-    val finalScore = baseScore * (1.0 - 0.3 * (rainProb / 100.0))
-
-    val flag = when {
-        finalScore >= 80.0 -> FlagColor.GREEN
-        finalScore >= 60.0 -> FlagColor.YELLOW
-        finalScore >= 40.0 -> FlagColor.ORANGE
-        else -> FlagColor.RED
-    }
-
-    return flag to null
 }

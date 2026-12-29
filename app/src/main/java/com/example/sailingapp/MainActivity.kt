@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,9 +46,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
-private val PRIVACY_ACCEPTED_KEY = booleanPreferencesKey("privacy_accepted")
+private val PRIVACY_ACCEPTED_KEY = booleanPreferencesKey("privacy_forecast_cache")
 internal const val PRIVACY_POLICY_URL = "https://github.com/matteogithub/BentuMetru/blob/main/PRIVACY_POLICY.md"
-internal const val PRIVACY_TEXT = "Il GPS è facoltativo. Open-Meteo riceve le ricerche e le coordinate per le previsioni. Android può cercare il nome della posizione e Google Maps mostra la mappa su richiesta. I preferiti salvano nome e coordinate sul dispositivo."
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<SailingViewModel> {
@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Panel { SEARCH, PROFILE, FAVORITE, LIMITS, INFO, PRIVACY }
+private enum class Panel { MAP, PLAN, ALERTS, SEARCH, PROFILE, FAVORITE, LIMITS, INFO, PRIVACY }
 
 @Composable
 fun BentuMetruScreen(viewModel: SailingViewModel) {
@@ -73,6 +73,7 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
+    val export = rememberExport(state, messages)
     var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
     var menu by remember { mutableStateOf(false) }
     val close = { panel = null }
@@ -107,9 +108,13 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
     }
 
     when (panel) {
+        Panel.MAP -> PointPicker(state.selectedLocation, { viewModel.selectLocation(it); close() }, close)
+        Panel.PLAN -> PlanningDialog(state, viewModel, close)
+        Panel.ALERTS -> AlertSettings(close)
         Panel.SEARCH -> LocationDialog(
             state, viewModel::onSearchQueryChanged,
             onSelect = { viewModel.selectLocation(it); close() },
+            onMap = { viewModel.onSearchQueryChanged(""); panel = Panel.MAP },
             onGps = {
                 close()
                 viewModel.onSearchQueryChanged("")
@@ -120,7 +125,7 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
             },
             onDismiss = { viewModel.onSearchQueryChanged(""); close() }
         )
-        Panel.PROFILE -> ProfileSelectionDialog(state.activeProfile, { viewModel.changeProfile(it); close() }, close)
+        Panel.PROFILE -> ProfileSelectionDialog(state.activeProfile, state.boat, { profile, boat -> viewModel.changeProfile(profile, boat); close() }, close)
         Panel.FAVORITE -> SaveFavoriteDialog(state.selectedLocation.name, { viewModel.saveCurrentLocationAsFavorite(it); close() }, close)
         Panel.LIMITS -> LimitationsDialog(state.activeProfile, close)
         Panel.INFO -> InfoDialog(close, openPolicy)
@@ -140,19 +145,24 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Sailing, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("BentuMetru", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                    Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     TextButton(onClick = { panel = Panel.PROFILE }) {
                         Text(state.activeProfile.label.substringAfter(' '))
                         Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
                     }
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Aggiorna previsioni") }, onClick = { menu = false; viewModel.refreshData() })
-                            DropdownMenuItem(text = { Text("Dati e limiti del modello") }, onClick = { menu = false; panel = Panel.LIMITS })
-                            DropdownMenuItem(text = { Text("Privacy") }, onClick = { menu = false; openPolicy() })
-                            DropdownMenuItem(text = { Text("Info") }, onClick = { menu = false; panel = Panel.INFO })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.compare)) }, onClick = { menu = false; panel = Panel.PLAN })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.alerts)) }, onClick = { menu = false; panel = Panel.ALERTS })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.refresh_forecast)) }, onClick = { menu = false; viewModel.refreshData() })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.export)) },
+                                enabled = state.forecastList.any { it.evaluation != null },
+                                onClick = { menu = false; export() })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.model_info)) }, onClick = { menu = false; panel = Panel.LIMITS })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.privacy)) }, onClick = { menu = false; openPolicy() })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.info)) }, onClick = { menu = false; panel = Panel.INFO })
                         }
                     }
                 }
@@ -162,7 +172,7 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).clickable { panel = Panel.SEARCH }.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Search, "Cerca località o usa GPS", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.Search, stringResource(R.string.location_hint), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(10.dp))
                             Text(spot.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
@@ -171,11 +181,11 @@ fun BentuMetruScreen(viewModel: SailingViewModel) {
                             if (favorite) viewModel.removeCurrentLocationFromFavorites() else panel = Panel.FAVORITE
                         }) {
                             Icon(if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
-                                if (favorite) "Rimuovi dai preferiti" else "Salva nei preferiti")
+                                if (favorite) stringResource(R.string.remove_favorite) else stringResource(R.string.save_favorite))
                         }
                     }
                 }
-                ForecastDashboard(state, onRefresh = { viewModel.refreshData() }, onLimits = { panel = Panel.LIMITS })
+                ForecastDashboard(state, onRefresh = { viewModel.refreshData() }, onLimits = { panel = Panel.LIMITS }, onNight = viewModel::setNight)
             }
         }
     }
@@ -186,39 +196,43 @@ private fun LocationDialog(
     state: SailingUiState,
     onQuery: (String) -> Unit,
     onSelect: (LocationItem) -> Unit,
+    onMap: () -> Unit,
     onGps: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Scegli località") },
+        title = { Text(stringResource(R.string.location)) },
         text = {
             LazyColumn {
                 item {
                     OutlinedTextField(
                         value = state.searchQuery, onValueChange = onQuery, singleLine = true,
-                        label = { Text("Cerca località") },
+                        label = { Text(stringResource(R.string.location_search)) },
                         trailingIcon = {
                             if (state.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, "Cancella ricerca") }
+                                IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, stringResource(R.string.clear_search)) }
                             }
                         }
                     )
+                    if (BuildConfig.HAS_MAPS_KEY) {
+                        TextButton(onClick = onMap) { Text(stringResource(R.string.map_pick)) }
+                    }
                     TextButton(onClick = onGps) {
                         Icon(Icons.Default.MyLocation, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Usa la mia posizione")
+                        Text(stringResource(R.string.my_location))
                     }
                 }
                 val showFavorites = state.searchQuery.isBlank()
                 item {
                     when {
                         state.isSearching -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                        state.searchFailed -> TextButton(onClick = { onQuery(state.searchQuery) }) { Text("Ricerca fallita. Riprova") }
-                        showFavorites && state.favorites.isNotEmpty() -> Text("Preferiti", fontWeight = FontWeight.Bold)
+                        state.searchFailed -> TextButton(onClick = { onQuery(state.searchQuery) }) { Text(stringResource(R.string.failed_search)) }
+                        showFavorites && state.favorites.isNotEmpty() -> Text(stringResource(R.string.favorites), fontWeight = FontWeight.Bold)
                         showFavorites -> Unit
-                        state.searchQuery.trim().length < 2 -> Text("Digita almeno due caratteri.")
-                        state.searchResults.isEmpty() -> Text("Nessuna località trovata.")
+                        state.searchQuery.trim().length < 2 -> Text(stringResource(R.string.short_search))
+                        state.searchResults.isEmpty() -> Text(stringResource(R.string.no_results))
                     }
                 }
                 items(if (showFavorites) state.favorites else state.searchResults) { spot ->
@@ -227,6 +241,6 @@ private fun LocationDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Chiudi") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
     )
 }

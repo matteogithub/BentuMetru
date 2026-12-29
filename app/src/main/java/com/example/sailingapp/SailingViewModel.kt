@@ -5,6 +5,10 @@ import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +17,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONException
 
+data class SpotWindow(val location: LocationItem, val window: GreenWindow?, val unavailable: Boolean)
+
 data class SailingUiState(
+    val boat: Boat = Boat(),
+    val includeNight: Boolean = false,
+    val offline: Boolean = false,
+    val comparing: Boolean = false,
+    val matches: List<SpotWindow> = emptyList(),
     val forecastList: List<ForecastItem> = emptyList(),
     val updatedAt: Instant? = null,
     val isLoading: Boolean = false,
@@ -36,15 +47,28 @@ class SailingViewModel(
     private var searchJob: Job? = null
     private var forecastJob: Job? = null
     private var profileChosen = false
+    private var nightChosen = false
+    private var comparisonJob: Job? = null
 
     init {
         viewModelScope.launch {
-            val saved = try {
-                prefs.getActiveProfile()
+            try {
+                val saved = prefs.getActiveProfile()
+                val boat = prefs.getBoat()
+                val night = prefs.includeNight()
+                if (!profileChosen) applyProfile(saved, boat)
+                if (!nightChosen) _uiState.update { it.copy(includeNight = night) }
             } catch (_: IOException) {
-                SailingProfile.CROCIERA
+                _uiState.update { it.copy(errorMessage = "Impostazioni non disponibili.") }
             }
-            if (!profileChosen) applyProfile(saved)
+        }
+        val cached = repository.loadLast()
+        if (cached != null) {
+            val rows = cached.remaining(Instant.now())
+            _uiState.update { state ->
+                state.copy(selectedLocation = cached.spot, updatedAt = cached.saved, offline = rows.isNotEmpty(),
+                    forecastList = rows.map { it.ratedFor(state.activeProfile, state.boat) })
+            }
         }
         refreshData()
     }
@@ -103,32 +127,77 @@ class SailingViewModel(
             }
             _uiState.update {
                 if (it.selectedLocation == location) it
-                else it.copy(selectedLocation = location, forecastList = emptyList(), updatedAt = null)
+                else it.copy(selectedLocation = location, forecastList = emptyList(), updatedAt = null, offline = false)
             }
-            val forecasts = try {
-                repository.fetchMeteoData(location.latitude, location.longitude)
-            } catch (_: IOException) {
-                null
-            } catch (_: JSONException) {
-                emptyList()
-            } catch (_: java.time.DateTimeException) {
-                emptyList()
-            }
+            val forecasts = download(location)
             ensureActive()
-            _uiState.update { state ->
-                if (forecasts.isNullOrEmpty()) {
-                    state.copy(
-                        isLoading = false,
+            if (forecasts.isNullOrEmpty()) {
+                val cached = repository.loadLast()?.takeIf { location.isSameSpot(it.spot) }
+                val rows = cached?.remaining(Instant.now()).orEmpty()
+                _uiState.update { state ->
+                    if (state.forecastList.isEmpty() && cached != null && rows.isNotEmpty()) {
+                        state.copy(selectedLocation = cached.spot, updatedAt = cached.saved, offline = true,
+                            forecastList = rows.map { it.ratedFor(state.activeProfile, state.boat) },
+                            isLoading = false, errorMessage = "Aggiornamento fallito. Ultima previsione salvata.")
+                    } else state.copy(
+                        isLoading = false, offline = state.forecastList.isNotEmpty(),
                         errorMessage = if (forecasts == null) "Aggiornamento non riuscito. Controlla la connessione."
                             else "Nessuna previsione disponibile per le prossime ore."
                     )
-                } else {
+                }
+            } else {
+                val now = Instant.now()
+                _uiState.update { state ->
                     state.copy(
-                        forecastList = forecasts.map { it.ratedFor(state.activeProfile) },
-                        updatedAt = Instant.now(),
-                        isLoading = false
+                        forecastList = forecasts.map { it.ratedFor(state.activeProfile, state.boat) },
+                        updatedAt = now, isLoading = false, offline = false
                     )
                 }
+                repository.saveLast(Snapshot(location, now, forecasts))
+            }
+        }
+    }
+
+    private suspend fun download(location: LocationItem) = try {
+        repository.fetchMeteoData(location.latitude, location.longitude)
+    } catch (_: IOException) {
+        null
+    } catch (_: JSONException) {
+        emptyList()
+    } catch (_: java.time.DateTimeException) {
+        emptyList()
+    }
+
+    fun clearComparison() {
+        comparisonJob?.cancel()
+        _uiState.update { it.copy(matches = emptyList(), comparing = false) }
+    }
+
+    fun compareFavorites(filter: WindowFilter) {
+        clearComparison()
+        val state = uiState.value
+        comparisonJob = viewModelScope.launch {
+            _uiState.update { it.copy(comparing = true) }
+            val slots = Semaphore(2)
+            val result = state.favorites.map { spot ->
+                async {
+                    val rows = slots.withPermit { download(spot) }.orEmpty()
+                        .map { it.ratedFor(state.activeProfile, state.boat) }
+                    SpotWindow(spot, longestGreenWindow(rows, filter), rows.none { it.flagColor != null })
+                }
+            }.awaitAll().sortedWith(compareByDescending<SpotWindow> { it.window?.hours ?: 0 }
+                .thenBy { it.window?.start?.toInstant() })
+            ensureActive()
+            _uiState.update { it.copy(matches = result, comparing = false) }
+        }
+    }
+
+    fun setNight(enabled: Boolean) {
+        nightChosen = true
+        _uiState.update { it.copy(includeNight = enabled) }
+        viewModelScope.launch {
+            try { prefs.setNight(enabled) } catch (_: IOException) {
+                _uiState.update { it.copy(errorMessage = "Filtro attivo solo per questa sessione.") }
             }
         }
     }
@@ -148,21 +217,22 @@ class SailingViewModel(
         _uiState.update { it.copy(favorites = favorites) }
     }
 
-    fun changeProfile(newProfile: SailingProfile) {
+    fun changeProfile(newProfile: SailingProfile, boat: Boat = uiState.value.boat) {
         profileChosen = true
-        applyProfile(newProfile)
+        applyProfile(newProfile, boat)
         viewModelScope.launch {
             try {
-                prefs.saveActiveProfile(newProfile)
+                prefs.saveActiveProfile(newProfile, boat)
             } catch (_: IOException) {
                 _uiState.update { it.copy(errorMessage = "Profilo attivo solo per questa sessione.") }
             }
         }
     }
 
-    private fun applyProfile(profile: SailingProfile) {
+    private fun applyProfile(profile: SailingProfile, boat: Boat) {
+        clearComparison()
         _uiState.update { state ->
-            state.copy(activeProfile = profile, forecastList = state.forecastList.map { it.ratedFor(profile) })
+            state.copy(activeProfile = profile, boat = boat, forecastList = state.forecastList.map { it.ratedFor(profile, boat) })
         }
     }
 }

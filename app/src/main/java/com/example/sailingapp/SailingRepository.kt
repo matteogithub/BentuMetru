@@ -24,6 +24,8 @@ import org.json.JSONException
 import org.json.JSONObject
 
 interface SailingData {
+    fun loadLast(): Snapshot? = null
+    fun saveLast(snapshot: Snapshot) {}
     fun getFavorites(): List<LocationItem>
     fun saveFavorites(favorites: List<LocationItem>)
     suspend fun fetchMeteoData(lat: Double, lon: Double): List<ForecastItem>
@@ -80,23 +82,35 @@ class SailingRepository(private val context: Context) : SailingData {
         }
     }
 
+    override fun loadLast() = ForecastStorage(context).load()
+    override fun saveLast(snapshot: Snapshot) = ForecastStorage(context).save(snapshot)
+
+    private fun optionalJson(url: String): JSONObject? = try {
+        JSONObject(readUrlWithTimeout(url))
+    } catch (_: IOException) {
+        null
+    } catch (_: JSONException) {
+        null
+    }
+
     override suspend fun fetchMeteoData(lat: Double, lon: Double): List<ForecastItem> =
         withContext(Dispatchers.IO) {
-            val params = "latitude=$lat&longitude=$lon&timezone=auto&timeformat=unixtime&forecast_days=5"
-            val weatherUrl = "https://api.open-meteo.com/v1/forecast?$params&wind_speed_unit=kn" +
-                "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,weather_code"
-            val marineUrl = "https://marine-api.open-meteo.com/v1/marine?$params&hourly=wave_height,wave_period"
+            val params = "latitude=$lat&longitude=$lon&timezone=auto&timeformat=unixtime&cell_selection=sea"
+            val forecast = "https://api.open-meteo.com/v1/forecast?$params&wind_speed_unit=kn"
+            val weatherUrl = "$forecast&forecast_days=5&daily=sunrise,sunset" +
+                "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,weather_code,is_day"
             val sea = async {
-                try {
-                    JSONObject(readUrlWithTimeout(marineUrl))
-                } catch (_: IOException) {
-                    null
-                } catch (_: JSONException) {
-                    null
-                }
+                optionalJson("https://marine-api.open-meteo.com/v1/marine?$params&forecast_days=5" +
+                    "&hourly=wave_height,wave_period,wave_direction")
+            }
+            val icon = async {
+                if (lat in 34.0..49.0 && lon in 4.0..21.0) {
+                    optionalJson("$forecast&forecast_days=4&models=italia_meteo_arpae_icon_2i" +
+                        "&hourly=wind_speed_10m,wind_gusts_10m,weather_code")
+                } else null
             }
             val weather = JSONObject(readUrlWithTimeout(weatherUrl))
-            parseForecast(weather, sea.await(), Instant.now())
+            parseForecast(weather, sea.await(), Instant.now(), lat, lon, icon.await())
         }
 
     override suspend fun searchLocation(query: String): List<LocationItem> = withContext(Dispatchers.IO) {

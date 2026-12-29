@@ -12,9 +12,9 @@ class ForecastParserTest {
     private val air = JSONObject("""
         {"timezone":"Europe/Rome","hourly":{
           "time":[${t-3600},$t,${t+3600},${t+7200},${t+72*3600}],
-          "wind_speed_10m":[10,10,10,10,10],"wind_gusts_10m":[12,12,12,12,12],
-          "wind_direction_10m":[0,315,null,-80,0],"weather_code":[0,1,95,0,0],
-          "precipitation_probability":[0,10,15,null,0]
+          "wind_speed_10m":[10,10,10,10,10],"wind_gusts_10m":[7,8,12,14,20],
+          "wind_direction_10m":[0,315,null,-80,0],"weather_code":[0,95,1,95,0],
+          "is_day":[1,1,1,1,0],"precipitation_probability":[0,10,15,null,0]
         }}
     """)
     private val sea = JSONObject("""
@@ -25,10 +25,14 @@ class ForecastParserTest {
     @Test fun currentHourIncludedAndSeaJoinedByInstant() {
         val items = parseForecast(air, sea, now).map { it.ratedFor(profile) }
         assertEquals(3, items.size)
+        assertEquals(12.0, items.first().windGust!!, 0.001)
+        assertEquals(15, items.first().rainProb)
+        assertNull(items.last().windGust)
+        assertNull(items.last().weatherCode)
         assertEquals(t, items.first().start.toEpochSecond())
         assertEquals(0.3, items.first().wave!!, 0.001)
         assertEquals(FlagColor.GREEN, items.first().flagColor)
-        assertEquals("Temporale", items[1].vetoReason)
+        assertEquals("Temporale", items[1].evaluation?.cause)
         assertNull(items.last().flagColor)
         assertNull(items.last().rainProb)
         assertNull(items[1].windDir)
@@ -68,9 +72,9 @@ class ForecastParserTest {
         val day = listOf(0L, 1L, 3L, 4L, 5L, 6L).map { item.copy(start = item.start.plusHours(it)) }
         assertEquals(GreenWindow(day[2].start, 4), longestGreenWindow(day))
         val interrupted = day.toMutableList()
-        interrupted[4] = day[4].copy(flagColor = null)
+        interrupted[4] = day[4].copy(evaluation = null)
         assertEquals(GreenWindow(item.start, 2), longestGreenWindow(interrupted))
-        assertNull(longestGreenWindow(listOf(item.copy(flagColor = FlagColor.YELLOW))))
+        assertNull(longestGreenWindow(listOf(item.copy(windSpeed = 5.0).ratedFor(profile))))
     }
 
     @Test fun noGreenWindowAcrossMidnight() {

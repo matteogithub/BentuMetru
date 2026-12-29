@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -37,7 +38,7 @@ fun LimitationsDialog(activeProfile: SailingProfile, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Info, contentDescription = null) },
-        title = { Text("Dati e Limiti del Modello", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.model_info), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -52,25 +53,23 @@ fun LimitationsDialog(activeProfile: SailingProfile, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
                 Text(
-                    "Previsioni elaborate da Open-Meteo con combinazione automatica multi-modello.\n" +
-                            "L'algoritmo calcola la qualità della propulsione a vela, NON valuta la sicurezza globale. " +
-                            "Non tiene conto di: imbarcazione, esperienza equipaggio e tipologia uscita.\n\nSe manca il periodo dell’onda, il calcolo usa 4 s. Senza altezza dell’onda, probabilità di pioggia o codice meteo la valutazione resta assente. Le fasce verdi raggruppano le ore consecutive con propulsione ottima.",
+                    stringResource(R.string.method),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Chiudi") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         }
     )
 }
 
 @Composable
 fun PrivacyDialog(onAccept: () -> Unit, onOpenPolicy: () -> Unit) {
-    AlertDialog(onDismissRequest = { }, icon = { Icon(Icons.Default.Info, contentDescription = null) }, title = { Text("Privacy e posizione") },
-        text = { Text(PRIVACY_TEXT, Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onClick = onAccept) { Text("Ho capito") } },
-        dismissButton = { TextButton(onClick = onOpenPolicy) { Text("Privacy Policy") } }
+    AlertDialog(onDismissRequest = { }, icon = { Icon(Icons.Default.Info, contentDescription = null) }, title = { Text(stringResource(R.string.privacy_title)) },
+        text = { Text(stringResource(R.string.privacy_text), Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = onAccept) { Text(stringResource(R.string.acknowledge)) } },
+        dismissButton = { TextButton(onClick = onOpenPolicy) { Text(stringResource(R.string.privacy_policy)) } }
     )
 }
 
@@ -79,25 +78,25 @@ fun InfoDialog(onDismiss: () -> Unit, onOpenPolicy: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Info, contentDescription = null) },
-        title = { Text("BentuMetru", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
         text = {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Text("Ideazione e Modello", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
-                Text("Architettura logica, design e formule matematiche per l'idoneità alla vela ideati e sviluppati da Matteo Fraschini.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
+                Text(stringResource(R.string.credit_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
+                Text(stringResource(R.string.credit_text), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
 
-                Text("Sviluppo Tecnico", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
-                Text("Implementazione Jetpack Compose in Kotlin realizzata con il supporto dell'IA (Gemini), sotto revisione e validazione dell'autore.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
+                Text(stringResource(R.string.development_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
+                Text(stringResource(R.string.development_text), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
 
-                Text("Privacy e Posizione", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
+                Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
 
-                Text(PRIVACY_TEXT, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onOpenPolicy) { Text("Informativa sulla privacy") }
+                Text(stringResource(R.string.privacy_text), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onOpenPolicy) { Text(stringResource(R.string.privacy_policy)) }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                Text("Dati forniti in tempo reale tramite API Open-Meteo.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                DataLinks()
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Chiudi") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
     )
 }
 
@@ -153,7 +152,7 @@ fun WeatherMapOverview(
         ) {
             Icon(
                 imageVector = Icons.Default.Navigation,
-                contentDescription = "Direzione Vento",
+                contentDescription = stringResource(R.string.wind_direction),
                 tint = Color.Black.copy(alpha = arrowAlpha),
                 modifier = Modifier
                     .size(36.dp)
@@ -167,18 +166,23 @@ fun WeatherMapOverview(
 @Composable
 fun ProfileSelectionDialog(
     currentProfile: SailingProfile,
-    onProfileSelected: (SailingProfile) -> Unit,
+    currentBoat: Boat,
+    onProfileSelected: (SailingProfile, Boat) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var type by rememberSaveable { mutableStateOf(currentBoat.type) }
+    var length by rememberSaveable { mutableStateOf(currentBoat.waterline.display()) }
+    val meters = length.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in 1.0..100.0 }
+    var expanded by remember { mutableStateOf(false) }
     var selectedProfile by rememberSaveable { mutableStateOf(currentProfile) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Profilo", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.boat), fontWeight = FontWeight.Bold) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Scegli il profilo che meglio si adatta alla tua esperienza e al tipo di uscita:",
+                    stringResource(R.string.profile_help),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
@@ -211,25 +215,44 @@ fun ProfileSelectionDialog(
                     }
                 }
 
+                val t = selectedProfile.thresholds
+                val yellow = (t.windMin + t.idealLow) / 2
+                Text("Spinta con vento medio", fontWeight = FontWeight.Bold)
+                Text(
+                    "Arancione da ${t.windMin.display()} kn · Giallo da ${yellow.display()} kn · Verde da ${t.idealLow.display()} kn. " +
+                        "Raffiche, mare e temporali possono ridurre la valutazione.",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    "⚠️ Modificando il profilo, le valutazioni saranno tarate sulla tua esperienza. La responsabilità della scelta e della navigazione resta al Comandante.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.Bold
-                )
+                Text(stringResource(R.string.boat_v2), fontWeight = FontWeight.Bold)
+                Box {
+                    TextButton(onClick = { expanded = true }) { Text("Tipo · ${type.label} ▾") }
+                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                        BoatType.entries.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                                type = option
+                                length = option.suggestedLength.display()
+                                expanded = false
+                            })
+                        }
+                    }
+                }
+                OutlinedTextField(length, onValueChange = { length = it }, singleLine = true,
+                    isError = meters == null,
+                    label = { Text(stringResource(R.string.length)) },
+                    supportingText = { Text(stringResource(R.string.length_hint)) })
             }
         },
         confirmButton = {
-            Button(onClick = { onProfileSelected(selectedProfile) }) {
-                Text("Conferma")
-            }
+            Button(enabled = meters != null, onClick = {
+                meters?.let { onProfileSelected(selectedProfile, Boat(type, it)) }
+            }) { Text(stringResource(R.string.confirm)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Annulla")
+                Text(stringResource(R.string.cancel))
             }
         }
     )
@@ -245,19 +268,19 @@ fun SaveFavoriteDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Star, contentDescription = null) },
-        title = { Text("Salva nei preferiti", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.save_favorite), fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(
-                    "Scegli il nome con cui salvare questo punto:",
+                    stringResource(R.string.favorite_help),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nome") },
-                    placeholder = { Text("Es. Il mio ormeggio, Boa sud...") },
+                    label = { Text(stringResource(R.string.name)) },
+                    placeholder = { Text(stringResource(R.string.example_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -267,10 +290,10 @@ fun SaveFavoriteDialog(
             TextButton(
                 enabled = name.isNotBlank(),
                 onClick = { onConfirm(name) }
-            ) { Text("Salva") }
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annulla") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }
